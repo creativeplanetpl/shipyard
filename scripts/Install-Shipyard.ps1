@@ -135,6 +135,31 @@ $marketValue = [pscustomobject]@{ source = [pscustomobject]@{ source = 'director
 if (Ensure-Value $markets 'shipyard' $marketValue) { $changed = $true }
 $plugins = Ensure-Object $settings 'enabledPlugins'
 if (Ensure-Value $plugins 'shipyard@shipyard' $true) { $changed = $true }
+
+# Guard hook: blocks recursive deletes (a worktree removal once followed a junction and deleted a
+# real folder). The only allowed ways are Remove-ShipyardWorktree.ps1 and Remove-FolderSafe.ps1.
+$hookSrc = Join-Path $ShipyardPath 'hooks\block-recursive-delete.js'
+$hookDst = Join-Path $env:USERPROFILE '.claude\hooks\block-recursive-delete.js'
+$hookCmd = 'node "' + ($hookDst -replace '\\', '/') + '"'
+$hookFileOk = (Test-Path $hookDst) -and (Test-Path $hookSrc) -and ((Get-FileHash $hookSrc).Hash -eq (Get-FileHash $hookDst).Hash)
+$hooksObj = Ensure-Object $settings 'hooks'
+$pre = @()
+if ($hooksObj.PSObject.Properties.Name -contains 'PreToolUse' -and $null -ne $hooksObj.PreToolUse) { $pre = @($hooksObj.PreToolUse) }
+$hookRegistered = [bool]($pre | Where-Object { $_.hooks | Where-Object { $_.command -like '*block-recursive-delete.js*' } })
+if ($hookFileOk -and $hookRegistered) { Say 'OK' 'Delete guard hook' $hookDst }
+elseif ($CheckOnly) { Say 'MISSING' 'Delete guard hook' "would install $hookDst and register it for Bash and PowerShell" }
+elseif (-not (Test-Path $hookSrc)) { Say 'MISSING' 'Delete guard hook' "$hookSrc not found; update the Shipyard checkout (git pull) and re-run" }
+else {
+  New-Item -ItemType Directory -Force (Split-Path $hookDst -Parent) | Out-Null
+  if ((Test-Path $hookDst) -and -not $hookFileOk) { Copy-Item $hookDst "$hookDst.before-shipyard" -Force }
+  Copy-Item $hookSrc $hookDst -Force
+  if (-not $hookRegistered) {
+    $entry = [pscustomobject]@{ matcher = 'Bash|PowerShell'; hooks = @([pscustomobject]@{ type = 'command'; command = $hookCmd; timeout = 10; onFailure = 'block' }) }
+    $hooksObj | Add-Member -NotePropertyName 'PreToolUse' -NotePropertyValue @($pre + $entry) -Force
+    $changed = $true
+  }
+  Say 'DONE' 'Delete guard hook' $hookDst
+}
 if (-not $changed) { Say 'OK' 'Claude settings' 'plugin enabled, SHIPYARD_HOME and SHIPYARD_USAGE_MONITOR set' }
 elseif ($CheckOnly) { Say 'MISSING' 'Claude settings' "would add the plugin and both variables to $settingsPath" }
 else {
