@@ -30,7 +30,7 @@ test("reads last Codex event, converts epochs and excludes private log data", as
       credits: { has_credits: false, unlimited: false, balance: null } }),
     event(null), '{"incomplete":',
   ].join("\n"));
-  const result = await readLatestUsage(root);
+  const result = await readLatestUsage(root, new Date("2026-10-25T00:00:00Z"));
   assert.equal(result.state, "snapshot");
   assert.equal(result.observedAt, "2026-10-28T10:00:00.000Z");
   assert.deepEqual(result.windows, [
@@ -54,7 +54,7 @@ test("no invented quota or reset for missing or invalid fields", async (t) => {
   const { root } = await fixture(t, event({ limit_id: "codex",
     primary: { used_percent: 30, window_minutes: 120, resets_at: "bad" },
     secondary: { resets_at: 1793611413 } }));
-  const result = await readLatestUsage(root);
+  const result = await readLatestUsage(root, new Date("2026-10-25T00:00:00Z"));
   assert.deepEqual(result.windows, [{ label: "120 minutes", used: 30, resetsAt: null }]);
 });
 
@@ -81,4 +81,18 @@ test("bridge exposes only usage and rejects website origins and arbitrary paths"
   assert.equal((await response.json()).windows[0].used, 34);
   assert.equal((await fetch(`${url}/codex/usage`, { headers: { Origin: "https://example.com" } })).status, 403);
   assert.equal((await fetch(`${url}/other`)).status, 404);
+});
+test("a full window whose reset has passed is renewed, not blocked", async (t) => {
+  const { root } = await fixture(t, event({ limit_id: "codex",
+    primary: { used_percent: 100, window_minutes: 300, resets_at: 1793048153 },
+    secondary: { used_percent: 87, window_minutes: 10080, resets_at: 1793611413 } }));
+  const result = await readLatestUsage(root, new Date((1793048153 + 3600) * 1000));
+  assert.equal(result.state, "snapshot");
+  assert.deepEqual(result.windows, [
+    { label: "5 hours", used: 0, resetsAt: null },
+    { label: "7 days", used: 87, resetsAt: new Date(1793611413 * 1000).toISOString() },
+  ]);
+  assert.match(result.note, /reset since that run/);
+  const before = await readLatestUsage(root, new Date((1793048153 - 3600) * 1000));
+  assert.equal(before.state, "blocked");
 });

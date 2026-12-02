@@ -37,13 +37,20 @@ function unavailable(note) {
   return { state: "unavailable", source: "Codex local session log", windows: [], note };
 }
 
-function normalize(limits, observedAt) {
+function normalize(limits, observedAt, now = new Date()) {
+  let renewed = false;
   const windows = [limits.primary, limits.secondary].flatMap((block) => {
     if (!block || typeof block.used_percent !== "number" || !Number.isFinite(block.used_percent)) return [];
     const minutes = block.window_minutes;
     const label = minutes === 300 ? "5 hours" : minutes === 10080 ? "7 days"
       : typeof minutes === "number" && minutes > 0 ? `${minutes} minutes` : "Usage window";
-    return [{ label, used: Math.max(0, Math.min(100, block.used_percent)), resetsAt: timestamp(block.resets_at, true) }];
+    const resetsAt = timestamp(block.resets_at, true);
+    // A window whose reset time has passed renewed after the last Codex run: show it empty, not full.
+    if (resetsAt && Date.parse(resetsAt) <= now.getTime()) {
+      renewed = true;
+      return [{ label, used: 0, resetsAt: null }];
+    }
+    return [{ label, used: Math.max(0, Math.min(100, block.used_percent)), resetsAt }];
   });
   const reason = typeof limits.rate_limit_reached_type === "string" ? limits.rate_limit_reached_type.slice(0, 120) : "";
   if (!windows.length && !reason) return unavailable("The latest Codex rate-limit event contains no usable windows.");
@@ -53,6 +60,7 @@ function normalize(limits, observedAt) {
     reason === "workspace_owner_credits_depleted"
       ? "Workspace owner credits depleted; a time reset may not restore access."
       : reason ? `Reported block: ${reason}.` : blocked ? "A usage window was exhausted in this snapshot." : "",
+    renewed ? "A window has reset since that run and is shown as 0%." : "",
     limits.credits?.has_credits === false && !limits.credits?.unlimited
       ? "No extra credits reported (this alone does not mean the included quota is blocked)." : "",
   ].filter(Boolean).join(" ");
@@ -60,7 +68,7 @@ function normalize(limits, observedAt) {
     observedAt: timestamp(observedAt), windows, note };
 }
 
-async function readLatestUsage(root = defaultRoot) {
+async function readLatestUsage(root = defaultRoot, now = new Date()) {
   let latest;
   try { latest = await latestRollout(root); }
   catch (error) {
@@ -80,7 +88,7 @@ async function readLatestUsage(root = defaultRoot) {
       const limits = entry.payload?.rate_limits;
       if (entry.type !== "event_msg" || entry.payload?.type !== "token_count" || !limits || typeof limits !== "object") continue;
       if (limits.limit_id && limits.limit_id !== "codex") continue;
-      record = normalize(limits, entry.timestamp);
+      record = normalize(limits, entry.timestamp, now);
     }
   } finally { lines.close(); stream.destroy(); }
   return record ?? unavailable("The newest Codex session has no rate-limit data yet. Older sessions are not used because they may belong to another account.");
