@@ -17,6 +17,8 @@ switches — except the cast below.
 Routing in stage 3: `TRIVIAL` → `bonsai-implementer` (`codex` when
 `CLAUDE_LOCAL_AVAILABLE` is unset), `EASY` → `codex`, `ROUTINE` →
 `grok-implementer` (`codex` when `SHIPYARD_NO_GROK` is set).
+With `SHIPYARD_GROK_FIRST` set, `TRIVIAL`, `EASY` and `ROUTINE` all go to
+`grok-implementer` at `xhigh` unless Grok is at 99% or more, as in shipyard.
 `SHIPYARD_NO_GROK` changes nothing else here — boatyard has no Grok
 reviewer. `SHIPYARD_SECURITY_SCAN` adds `mythos` to stage 5 exactly as in
 shipyard.
