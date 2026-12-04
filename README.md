@@ -114,9 +114,11 @@ The full shipyard:
    in parallel. The second Astra is a new dispatch and a new `codex exec`: it
    gets the spec and the plan text, never the planning run's context.
    Blockers get fixed before a line of code is written. Verdicts key off
-   blockers: `EXECUTE AS-IS` means none, not "no nits". At most two rounds
-   (full, then a delta if blockers were folded); residual nits travel with
-   the tasks rather than looping.
+   blockers: `EXECUTE AS-IS` means none, not "no nits". Two rounds (full,
+   then a delta if blockers were folded); after that the orchestrator folds
+   what is left and either codes or, if a fold changes the design, runs one
+   third delta round on its own call, never a fourth. Residual nits travel
+   with the tasks rather than looping.
 3. **Implement** — one agent per task, all dispatched at once, each in its own
    git worktree so parallel file edits can't collide. `TRIVIAL` tasks go to
    Bonsai (or Luna, see [Local Bonsai tier](#local-bonsai-tier)), `EASY` ones to

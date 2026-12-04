@@ -92,10 +92,10 @@ Otherwise fold blockers into one revised plan of record. Residual nits and risks
 Cap at two rounds (one full, one delta). After round 2:
 
 - Remaining nits and risks → append them to every implementer brief as non-blocking notes, tell the user once, and open stage 3. That is a success path, not a bypass.
-- Remaining blockers you accept → fold, then stop and ask. Do not start a third round on your own.
+- Remaining blockers you accept → fold them, then decide yourself, without asking the user (user rule, 04.12.2026: do not stall here). If the folds are local and fully specified (a fixed order, a field, a test, a scope line) and none of them reopens a design decision, open stage 3 and say so in one line. If a fold changes the design (data format, API shape, state machine, concurrency, migration) or new blockers keep appearing round after round, run a third round as a delta, on the folded blockers only, then decide the same way. Never a fourth round: after round 3, remaining accepted blockers are folded and stage 3 opens; the per-task Opus review and stage 5 still catch what is left.
 - Remaining blockers you think are wrong → the same stop-and-ask as in stage 5 below.
 
-**Implementation starts when every enabled reviewer has an empty blocker list on the current plan, or when round 2 closed with only nits and risks remaining** (with `SHIPYARD_NO_GROK` set, that set is Fable and Astra). Nothing else opens the gate. Where reviewers contradict each other on a non-blocking finding, say which you took and why.
+**Implementation starts when every enabled reviewer has an empty blocker list on the current plan, when round 2 closed with only nits and risks remaining, or when the orchestrator folded the accepted round-2 (or round-3) blockers and judged them local, as above** (with `SHIPYARD_NO_GROK` set, that set is Fable and Astra). Nothing else opens the gate. Where reviewers contradict each other on a non-blocking finding, say which you took and why.
 
 **3. Implement — Bonsai, Luna, Grok and Sonnet.** **Create each worktree yourself, before dispatching**, and pass its absolute path in the brief: `git worktree add <process>/wt/<repo>-<task-slug> -b shipyard/<process>-<task-slug>`, branched from the integration branch. Remove worktrees only with `scripts/Remove-ShipyardWorktree.ps1` — they may hold junctions. Then dispatch one agent per task, all in a single message so they run in parallel.
 
