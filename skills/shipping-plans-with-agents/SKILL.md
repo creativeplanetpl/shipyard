@@ -57,6 +57,7 @@ What stays as before:
 - `HARD` still goes to `sonnet-implementer`.
 - Every reviewer seat stays as defined.
 - The 99% exception above still applies; read `/pace` before each wave.
+- **Above 90%, `max` turns itself off.** When Grok's weekly usage is above 90%, the extras listed above stop and routing works as with `1`: tags are not re-tagged down, and recon goes back to you. Tell the user once, and turn `max` back on when Grok is at 90% or below again, for example after the reset.
 
 Say once, in stage 2, that Grok first is on at `max`.
 
