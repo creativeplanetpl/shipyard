@@ -20,7 +20,7 @@ Wymagania: Windows, Node.js 18 lub nowszy, internet (pobiera Electron, ok. 130 M
    ```
 
 2. Aplikacja (buduje ją na miejscu, kopiuje do `%LOCALAPPDATA%\cp-AImonitor\tray`,
-   dodaje do autostartu i uruchamia):
+   rejestruje zadanie logowania „CP AI Monitor Tray” i uruchamia):
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File .\usage-monitor-tray\Install-Tray.ps1 -Build
@@ -49,3 +49,15 @@ Usuwa program, wpis autostartu i zapisane logowanie do Claude. Serwis zostaje.
 TypeScript + React + Vite z komponentami Mantine, powłoka Electron. Przy wyłączonej
 aplikacji `"AI Monitor.exe" --status` wypisuje jeden odczyt jako JSON, a `--probe`
 pokazuje, co `claude.ai` odpowiada osadzonej przeglądarce.
+
+## Uwaga: instalacja z poziomu aplikacji Claude
+
+Aplikacja Claude na Windows jest aplikacją „spakowaną”: wszystko, co uruchomiony z niej
+skrypt zapisuje w `%LOCALAPPDATA%`, Windows po cichu przekierowuje do prywatnego folderu
+tej aplikacji. Zadania logowania szukają plików w prawdziwym folderze i ich nie znajdują —
+objawem jest brak ikony po starcie systemu albo okienko „Can not find script file
+...start-hidden.vbs”.
+
+`Install-Tray.ps1` wykrywa tę sytuację i sam przenosi foldery `tray`, `tray-data` oraz
+`service` we właściwe miejsce. `scripts\Install-UsageMonitor.ps1` tego nie robi: uruchamiaj
+go ze zwykłego okna PowerShell albo zawsze przed `Install-Tray.ps1`, który naprawi oba.

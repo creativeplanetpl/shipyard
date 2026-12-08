@@ -16,6 +16,7 @@ Get-Process -Name 'AI Monitor' -ErrorAction SilentlyContinue |
   Stop-Process -Force
 Start-Sleep -Milliseconds 800
 
+Unregister-ScheduledTask -TaskName 'CP AI Monitor Tray' -Confirm:$false -ErrorAction SilentlyContinue
 Remove-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' -Name 'CP AI Monitor Tray' -ErrorAction SilentlyContinue
 if (Test-Path $target) { Remove-Item -Recurse -Force $target }
 if (-not $KeepSignIn -and (Test-Path $data)) { Remove-Item -Recurse -Force $data }
