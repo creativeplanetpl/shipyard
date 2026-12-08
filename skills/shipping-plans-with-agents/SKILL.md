@@ -48,6 +48,18 @@ Every review in this pipeline is **adversarial** — Fable, Astra, Grok, Opus an
 
 **Grok first is opt-in, and the env var is the only switch.** Before stage 2, also run `printenv SHIPYARD_GROK_FIRST`. Any non-empty value (use `1`) sends every stage-3 and repair task tagged `TRIVIAL`, `EASY` or `ROUTINE` to `grok-implementer` at `xhigh`, instead of `bonsai-implementer` or `codex`; `HARD` still goes to `sonnet-implementer`, and every review stays as it is. The one exception is Grok's weekly usage at 99% or more (read it from `$SHIPYARD_USAGE_MONITOR/pace` before each wave; without the monitor, a 402 or limit error from `grok`): then tell the user once and route by the default table until Grok is back under 99%. The switch also overrides usage balancing for those tags. Say once, in stage 2, that Grok first is on. `SHIPYARD_NO_GROK` wins over it.
 
+**`SHIPYARD_GROK_FIRST=max` loads Grok as heavily as the gates allow.** It is meant for a user with a large Grok quota, and it does everything `1` does, plus:
+- Astra tags a task `HARD` only when it really leaves open a decision about API shape, data format, security, concurrency or migration. Anything else is `ROUTINE`, and you re-tag a borderline `HARD` down before dispatch.
+- Every repair (stage 4 and stage 5) that is not `HARD` goes to `grok-implementer` at `xhigh`.
+- Recon and extra checks go to `grok-reviewer` at `xhigh`: reading a codebase before the plan, checking a merge, re-running a suspicious gate. These are checks you would otherwise do yourself or give to a Claude model.
+
+What stays as before:
+- `HARD` still goes to `sonnet-implementer`.
+- Every reviewer seat stays as defined.
+- The 99% exception above still applies; read `/pace` before each wave.
+
+Say once, in stage 2, that Grok first is on at `max`.
+
 **The security scan is opt-in, and the env var is the only switch.** Before stage 2, also run `printenv SHIPYARD_SECURITY_SCAN`. Any non-empty value (use `1`) adds `mythos` to stage 5 as one more enabled reviewer: it is dispatched in the same message as the others, its blockers gate the PR like theirs, and it is re-dispatched as a delta on every repair. Nothing else changes. Say once, in stage 2, that the security scan is enabled. With the var set, a `mythos` dispatch that fails because the model is unavailable is a hard stop exactly like a missing `codex` — report it and wait, never open the PR without the scan.
 
 **Usage balancing is opt-in, and the env var is the only switch.** Before stage 2, also run `printenv SHIPYARD_USAGE_MONITOR`. A non-empty value is the URL of the usage monitor (`/shipyard:usage-setup` installs it; normally `http://127.0.0.1:43821`). With it set, unused weekly quota is waste — it is gone at reset — so the aim is to finish each provider's week near 100% without running dry early:
