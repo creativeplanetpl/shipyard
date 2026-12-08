@@ -96,3 +96,44 @@ test("a full window whose reset has passed is renewed, not blocked", async (t) =
   const before = await readLatestUsage(root, new Date((1793048153 - 3600) * 1000));
   assert.equal(before.state, "blocked");
 });
+
+function refusalLines(at = "2026-10-28T10:02:00Z") {
+  return [
+    event({ limit_id: "premium", primary: null, secondary: null,
+      rate_limit_reached_type: "workspace_owner_credits_depleted" }, at),
+    JSON.stringify({ timestamp: at, type: "event_msg", payload: { type: "task_complete",
+      error: { message: "PRIVATE MESSAGE", codex_error_info: "usage_limit_exceeded" } } }),
+  ];
+}
+const RESET_5H = 1793048153;
+const codex98 = (at) => event({ limit_id: "codex",
+  primary: { used_percent: 98, window_minutes: 300, resets_at: RESET_5H },
+  secondary: { used_percent: 59, window_minutes: 10080, resets_at: 1793611413 } }, at);
+
+test("a refusal reported in another pool blocks Codex below 100% until the window resets", async (t) => {
+  const { root } = await fixture(t, [codex98("2026-10-28T10:01:00Z"), ...refusalLines()].join("\n"));
+  const result = await readLatestUsage(root, new Date((RESET_5H - 3600) * 1000));
+  assert.equal(result.state, "blocked");
+  assert.deepEqual(result.windows.map((w) => w.used), [100, 59]);
+  assert.match(result.note, /refused work/i);
+  assert.doesNotMatch(JSON.stringify(result), /PRIVATE|premium/);
+  const after = await readLatestUsage(root, new Date((RESET_5H + 60) * 1000));
+  assert.equal(after.state, "snapshot");
+  assert.deepEqual(after.windows.map((w) => w.used), [0, 59]);
+});
+
+test("a turn that ended with usage_limit_exceeded alone also blocks", async (t) => {
+  const { root } = await fixture(t, [codex98(), refusalLines()[1]].join("\n"));
+  const result = await readLatestUsage(root, new Date((RESET_5H - 3600) * 1000));
+  assert.equal(result.state, "blocked");
+  assert.match(result.note, /usage limit reached/i);
+});
+
+test("a later Codex reading after a refusal means Codex works again", async (t) => {
+  const { root } = await fixture(t, [codex98(), ...refusalLines(),
+    event({ limit_id: "codex", primary: { used_percent: 12, window_minutes: 300, resets_at: RESET_5H } },
+      "2026-10-28T11:00:00Z")].join("\n"));
+  const result = await readLatestUsage(root, new Date((RESET_5H - 3600) * 1000));
+  assert.equal(result.state, "snapshot");
+  assert.equal(result.windows[0].used, 12);
+});
